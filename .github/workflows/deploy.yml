@@ -40,8 +40,8 @@ jobs:
 
       - name: Link to the Vercel project (creates it the first time)
         run: |
-          vercel project add "$PROJECT" --scope "${{ vars.VERCEL_TEAM }}" --token=${{ secrets.VERCEL_TOKEN }} || true
-          vercel link --yes --scope "${{ vars.VERCEL_TEAM }}" --project "$PROJECT" --token=${{ secrets.VERCEL_TOKEN }}
+          vercel project add "$PROJECT" --scope "${{ vars.VERCEL_TEAM || secrets.VERCEL_TEAM }}" --token=${{ secrets.VERCEL_TOKEN }} || true
+          vercel link --yes --scope "${{ vars.VERCEL_TEAM || secrets.VERCEL_TEAM }}" --project "$PROJECT" --token=${{ secrets.VERCEL_TOKEN }}
 
       - name: Testing app (dev)
         if: github.ref_name == 'dev'
