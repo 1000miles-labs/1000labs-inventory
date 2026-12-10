@@ -1,12 +1,11 @@
-# Puts the app online with Vercel (same setup as the Hub and Nexus).
-#   push to dev  -> testing app  https://<repo>-dev.vercel.app (fake data, Vercel "Preview" settings)
+# Puts the app online with Vercel.
+#   push to dev  -> testing app  https://1000labs-inventory-dev.vercel.app (fake data, Vercel "Preview" settings)
 #   push to main -> live app     (real data, Vercel "Production" settings)
 #
-# Needs, in GitHub -> Settings -> Secrets and variables -> Actions (secrets):
-#   VERCEL_TOKEN       IT's Labs deploy token
-#   VERCEL_ORG_ID      the 1000 Miles Labs Team ID (team_...)
-#   VERCEL_PROJECT_ID  this app's Vercel Project ID (prj_...)
-#   VERCEL_TEAM        the Labs team slug (only used to set the dev address)
+# Needs, in GitHub -> Settings -> Secrets and variables -> Actions:
+#   secret   VERCEL_TOKEN  (IT's Labs deploy token)
+#   variable VERCEL_TEAM   (the 1000 Miles Labs team slug, from vercel.com/<slug>)
+# The Vercel project is created automatically on the first run, named after this repo.
 # Database settings are NOT stored here: they live in Vercel (Preview = dev, Production = live).
 
 name: Deploy
@@ -20,8 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  PROJECT: ${{ github.event.repository.name }}
   DEV_URL: ${{ github.event.repository.name }}-dev.vercel.app
 
 jobs:
@@ -45,6 +43,11 @@ jobs:
 
       - name: Install Vercel CLI
         run: npm install --global vercel@latest
+
+      - name: Link to the Vercel project (creates it the first time)
+        run: |
+          vercel project add "$PROJECT" --scope "${{ vars.VERCEL_TEAM || secrets.VERCEL_TEAM }}" --token=${{ secrets.VERCEL_TOKEN }} || true
+          vercel link --yes --scope "${{ vars.VERCEL_TEAM || secrets.VERCEL_TEAM }}" --project "$PROJECT" --token=${{ secrets.VERCEL_TOKEN }}
 
       - name: Testing app (dev)
         if: github.ref_name == 'dev'
