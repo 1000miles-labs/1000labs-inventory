@@ -32,3 +32,5 @@ jobs:
           code=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" "https://api.vercel.com/v9/projects/$PROJ?teamId=$ORG")
           echo "project lookup with saved ids: HTTP $code (200 = OK)"
           [ "$ORG" = "$(api /v2/teams | jq -r '.teams[0].id')" ] && echo "VERCEL_ORG_ID matches the first team" || echo "VERCEL_ORG_ID does NOT match the first team"
+          echo "== Is the Vercel project connected to a Git repository?"
+          api "/v9/projects/$NAME?teamId=$(api /v2/teams | jq -r '.teams[0].id')" | jq -r 'if .link then "CONNECTED to \(.link.type): \(.link.org // .link.owner // "")/\(.link.repo // "")" else "not connected" end'
