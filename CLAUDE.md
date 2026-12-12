@@ -6,8 +6,8 @@ A 1000 Miles Labs app. The person you are working with is a staff member, not a 
 
 ## The rules (from "How to Build an App")
 
-1. **Work on the `dev` branch only.** Before any change, check you are on `dev` (`git switch dev`). Push to `dev`. Never commit or push to `main`, never merge into `main`, never force-push. Going live is always a Pull Request from `dev` to `main` that IT approves.
-2. **Testing area = fake data only.** The `dev` app and the dev database hold made-up data. Never copy real company data into them.
+1. **Work on `main`. Every push goes live.** There is no testing branch: pushing to `main` updates the live app in about 2 minutes. So before every push, run the checks below, explain in plain words what will change, and push only when the person says yes. Never force-push and never rewrite history. IT is told about every push and reviews it afterwards.
+2. **Your computer uses the dev database (fake data only).** The live app uses the live database, which only IT can reach. Never copy real company data into the dev database.
 3. **Company systems (Odoo, Nexus, …) only through the Hub API, read-only.** GET requests only. Never connect to Odoo or Nexus directly, and never ask for their passwords. Data access is requested from IT; the Hub's access guide (`Claude Instruction.md`) will list exactly what this app may use once IT approves it.
 4. **Ask IT before adding any new tool, service or connection** (new npm packages are fine).
 5. **Secrets never go in code, chat or GitHub.** They live in `.env.local` (on this computer, never committed) and in Vercel's settings (IT sets those). Only `NEXT_PUBLIC_` values may be used in browser code; everything else stays in server code.
@@ -16,14 +16,20 @@ A 1000 Miles Labs app. The person you are working with is a staff member, not a 
 
 - IT created two databases: `1000labs-dev-inventory` (fake data, yours to change) and `1000labs-live-inventory` (real data, IT only).
 - You only ever touch the **dev** database, using the values in `.env.local`.
-- Every table change must be saved as a migration file in `supabase/migrations/` (one file per change, named `YYYYMMDDHHMMSS_what_it_does.sql`), then applied to dev. Never change the dev database by hand without a migration file: IT applies the same files to the live database when the app goes live.
+- Every table change must be saved as a migration file in `supabase/migrations/` (one file per change, named `YYYYMMDDHHMMSS_what_it_does.sql`), then applied to dev. Never change the dev database by hand without a migration file.
+- **A change with a new migration file must not be pushed until IT has applied it to the live database**, or the live app breaks. Commit it, then tell the person: "This change adds a database change. Send IT the file name; push once IT says it is applied."
 - Turn on Row Level Security for every new table.
 
 ## Checking your work
 
 - Run `pnpm lint` and `pnpm build` before pushing. Both must pass.
-- After pushing to `dev`, the testing app updates automatically at https://1000labs-inventory-dev.vercel.app (about 2 minutes). Ask the person to open it and check it in their browser.
+- Test on this computer first (`pnpm dev`, then http://localhost:3000) and ask the person to try it.
+- After pushing to `main`, the live app updates in about 2 minutes. Ask the person to open it and check it still works. If it broke, fix it right away or undo the change with `git revert` (never force-push).
 
-## Going live
+## Pushing a change
 
-When the person says it is ready: open a Pull Request from `dev` to `main` (`gh pr create --base main --head dev`), describe what changed in plain words, and tell them IT will review it. Do not merge it yourself.
+1. `pnpm lint` and `pnpm build` pass.
+2. No secrets in the code (keys, passwords, database URLs): they stay in `.env.local`.
+3. No new migration file waiting for IT (see above).
+4. Tell the person in plain words what will change on the live app, and push only after they say yes.
+5. Write a clear commit message: IT reads it in the notice it gets for every push.

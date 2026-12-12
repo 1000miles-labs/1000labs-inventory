@@ -1,0 +1,51 @@
+# Builders push straight to `main`, and every push goes live. This tells IT
+# about each push and flags what needs a closer look: it opens an issue listing
+# the commits and files, and marks database changes, new packages, workflow
+# changes and anything that looks like a secret. It never blocks the deploy.
+
+name: Live change notice
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  notice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Open a review note for IT
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          PUSHER: ${{ github.actor }}
+        run: |
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
+            BEFORE=$(git rev-list --max-parents=0 "$AFTER" | tail -1)
+          fi
+          files=$(git diff --name-only "$BEFORE" "$AFTER")
+          commits=$(git log --format='- %h %s (%an)' "$BEFORE..$AFTER")
+
+          flags=""
+          echo "$files" | grep -q '^supabase/migrations/' && flags="$flags\n- 🗄️ **Database change**: apply the new migration to the live database (or check it already is)."
+          echo "$files" | grep -qE '(^|/)package\.json$' && flags="$flags\n- 📦 **Packages changed**: check new dependencies."
+          echo "$files" | grep -q '^\.github/' && flags="$flags\n- ⚙️ **Workflow files changed**: check nothing weakens deploys or this notice."
+          echo "$files" | grep -qE '(^|/)\.env' && flags="$flags\n- 🔑 **An .env file was committed**: remove it and rotate anything in it."
+          if git diff "$BEFORE" "$AFTER" -- . ':(exclude)*.lock' ':(exclude)pnpm-lock.yaml' \
+              | grep -E '^\+' | grep -qE '1m_live_[A-Za-z0-9_-]{10,}|service_role|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY'; then
+            flags="$flags\n- 🚨 **Possible secret in the code**: check now, revoke/rotate if real."
+          fi
+          [ -z "$flags" ] && flags="\n- Nothing flagged."
+
+          title="Live change by $PUSHER: $(git log -1 --format=%s "$AFTER" | cut -c1-80)"
+          body=$(printf '%s\n\n**Pushed by:** %s\n**Compare:** %s/%s/compare/%s...%s\n\n### Needs a look%b\n\n### Commits\n%s\n\n### Files\n```\n%s\n```\n\nClose this issue once reviewed.' \
+            "Every push to main goes live. Review this change." "$PUSHER" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "${BEFORE:0:7}" "${AFTER:0:7}" "$flags" "$commits" "$files")
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
